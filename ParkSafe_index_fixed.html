@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#22D4C8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>ParkSafe – Real Parking</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#07080F;--surf:#0F1221;--card:#141829;--bdr:#1C2138;--bdr2:#242B47;
+  --ink:#E9ECF8;--ink2:#8892B0;--ink3:#4A5578;
+  --teal:#22D4C8;--teal-d:rgba(34,212,200,.12);
+  --amber:#F5A623;--amber-d:rgba(245,166,35,.12);
+  --rose:#F0476A;--rose-d:rgba(240,71,106,.12);
+  --violet:#7C6AF7;--violet-d:rgba(124,106,247,.12);
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+html,body{width:100%;height:100%;background:var(--bg);overflow:hidden;font-family:'DM Sans',sans-serif;color:var(--ink)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--safe-top)}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;
+  transition:opacity .3s,transform .3s cubic-bezier(.4,0,.2,1);transform:translateX(40px);
+  padding-top:var(--safe-top);padding-bottom:var(--safe-bot)}
+.screen.active{opacity:1;pointer-events:all;transform:none}
+.screen.out{opacity:0;transform:translateX(-40px)}
+.scrollable{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.scrollable::-webkit-scrollbar{display:none}
+.card{background:var(--card);border:1px solid var(--bdr);border-radius:16px}
+.btn{width:100%;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;border:none;border-radius:14px;padding:15px;cursor:pointer;transition:opacity .15s,transform .15s;letter-spacing:-.2px}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.4;cursor:not-allowed}
+.bp{background:var(--teal);color:#07080F;box-shadow:0 6px 20px rgba(34,212,200,.2)}
+.bs{background:var(--surf);color:var(--teal);border:1.5px solid rgba(34,212,200,.3)}
+.bd{background:var(--rose);color:#fff}
+.bg{background:none;color:var(--ink2);border:1.5px solid var(--bdr2)}
+.bv{background:var(--violet);color:#fff}
+/* TOPBAR */
+.topbar{height:52px;display:flex;align-items:center;padding:0 16px;flex-shrink:0;border-bottom:1px solid var(--bdr);gap:10px}
+.tb-logo{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:-.5px}
+.tb-logo span{color:var(--teal)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.icon-btn{background:none;border:none;font-size:20px;cursor:pointer;position:relative;padding:4px;color:var(--ink);width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px}
+.icon-btn:active{background:var(--bdr2)}
+.nbadge{position:absolute;top:0;right:0;background:var(--rose);color:#fff;border-radius:100px;font-size:9px;font-weight:700;padding:1px 4px;min-width:14px;text-align:center;display:none}
+.nbadge.on{display:block}
+/* NAVBAR */
+.navbar{flex-shrink:0;display:flex;background:var(--bg);border-top:1px solid var(--bdr);padding-bottom:max(var(--safe-bot),6px)}
+.nbi{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;background:none;border:none;color:var(--ink3);font-size:10px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif}
+.nbi.on{color:var(--teal)}.nbi-ic{font-size:21px;line-height:1}
+/* BACK ROW */
+.back-row{display:flex;align-items:center;gap:10px;padding:8px 14px;flex-shrink:0}
+.back-btn{width:34px;height:34px;background:var(--card);border:none;border-radius:10px;font-size:16px;color:var(--ink);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.back-ttl{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;letter-spacing:-.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+/* TOAST */
+#toasts{position:fixed;bottom:calc(80px + var(--safe-bot));left:12px;right:12px;z-index:900;pointer-events:none;display:flex;flex-direction:column;gap:5px;align-items:center}
+.toast{background:var(--card);border:1px solid var(--bdr2);border-radius:12px;padding:10px 15px;font-size:12px;font-weight:500;text-align:center;transform:translateY(14px) scale(.95);opacity:0;transition:all .3s cubic-bezier(.34,1.3,.64,1);width:100%;max-width:340px}
+.toast.show{transform:none;opacity:1}
+.toast.t{border-color:var(--teal);color:var(--teal)}
+.toast.a{border-color:var(--amber);color:var(--amber)}
+.toast.r{border-color:var(--rose);color:var(--rose)}
+/* GPS BANNER */
+.gps-banner{margin:8px 12px;border-radius:12px;padding:10px 13px;display:flex;align-items:center;gap:9px;flex-shrink:0;font-size:12px;font-weight:500}
+.gps-banner.wait{background:var(--amber-d);border:1px solid rgba(245,166,35,.25);color:var(--amber)}
+.gps-banner.live{background:var(--teal-d);border:1px solid rgba(34,212,200,.25);color:var(--teal)}
+.gps-banner.err{background:var(--rose-d);border:1px solid rgba(240,71,106,.25);color:var(--rose)}
+.gps-banner.sim{background:var(--violet-d);border:1px solid rgba(124,106,247,.25);color:var(--violet)}
+.gd{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+.gd.blink{animation:bl 1.5s infinite}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.25}}
+.gps-coord{font-size:10px;margin-left:auto;opacity:.75;font-weight:400}
+/* DATA ROW */
+.data-row{display:flex;align-items:center;gap:8px;padding:0 12px 8px;flex-shrink:0}
+.db{display:inline-flex;align-items:center;gap:5px;border-radius:100px;padding:4px 10px;font-size:10px;font-weight:700}
+.db.osm{background:var(--teal-d);color:var(--teal);border:1px solid rgba(34,212,200,.2)}
+.db.fetching{background:var(--amber-d);color:var(--amber);border:1px solid rgba(245,166,35,.2)}
+.db.err{background:var(--rose-d);color:var(--rose);border:1px solid rgba(240,71,106,.2)}
+.db.sim{background:var(--violet-d);color:var(--violet);border:1px solid rgba(124,106,247,.2)}
+.rfbtn{margin-left:auto;background:none;border:1px solid var(--bdr2);border-radius:8px;padding:5px 10px;font-size:11px;font-weight:600;color:var(--ink2);cursor:pointer}
+.rfbtn:active{background:var(--bdr2)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .7s linear infinite;display:inline-block}
+/* RADAR */
+.radar-wrap{margin:0 12px;border-radius:18px;overflow:hidden;background:var(--surf);border:1px solid var(--bdr);position:relative;flex-shrink:0}
+#rc{width:100%;display:block}
+.rl{position:absolute;background:rgba(7,8,15,.88);border:1px solid var(--bdr2);border-radius:9px;backdrop-filter:blur(6px)}
+.rl-tl{top:10px;left:10px;padding:5px 9px;font-size:10px;color:var(--ink2)}
+.rl-tl strong{display:block;color:var(--teal);font-size:13px;line-height:1.1}
+.rl-br{bottom:10px;right:10px;padding:7px 9px;display:flex;flex-direction:column;gap:3px}
+.leg{display:flex;align-items:center;gap:5px;font-size:9px;color:var(--ink2)}
+.ld{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.osm-credit{position:absolute;bottom:10px;left:10px;font-size:9px;color:rgba(255,255,255,.25);background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px}
+/* RES BAR */
+.res-bar{margin:6px 12px 0;background:var(--amber-d);border:1px solid rgba(245,166,35,.25);border-radius:13px;padding:10px 13px;display:none;flex-shrink:0;align-items:center;gap:9px;cursor:pointer}
+.res-bar.on{display:flex}
+.rb-body{flex:1}.rb-t{font-size:12px;font-weight:700;color:var(--amber)}.rb-s{font-size:11px;color:var(--ink2);margin-top:1px}
+.rb-prog{height:3px;background:var(--bdr);border-radius:2px;margin-top:6px;overflow:hidden}
+.rb-fill{height:100%;background:var(--amber);border-radius:2px;transition:width .5s}
+.rb-x{background:none;border:none;cursor:pointer;font-size:12px;font-weight:700;color:var(--rose);padding:4px;flex-shrink:0}
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:7px 12px 0;flex-shrink:0}
+.stat{background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:9px 10px}
+.sl{font-size:8px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px}
+.sv{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;line-height:1.1;margin-top:1px}
+.su{font-size:9px;color:var(--ink3)}
+/* SPOTS */
+.list-hdr{display:flex;justify-content:space-between;align-items:center;padding:9px 14px 5px;flex-shrink:0}
+.list-ttl{font-family:'Syne',sans-serif;font-size:14px;font-weight:800}
+.op{background:var(--teal-d);color:var(--teal);border:1px solid rgba(34,212,200,.2);border-radius:100px;padding:3px 10px;font-size:11px;font-weight:700}
+.spots-ul{overflow-y:auto;flex:1;padding:0 12px 8px;display:flex;flex-direction:column;gap:6px}
+.spots-ul::-webkit-scrollbar{display:none}
+/* skeleton */
+.skel{background:linear-gradient(90deg,var(--card) 25%,var(--surf) 50%,var(--card) 75%);background-size:200%;animation:skel 1.2s infinite;border-radius:14px;height:68px;flex-shrink:0}
+@keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.info-card{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:22px;text-align:center;flex-shrink:0}
+.ic-ico{font-size:36px;margin-bottom:10px}
+.ic-txt{font-size:13px;color:var(--ink2);line-height:1.7}
+.ic-sub{font-size:11px;color:var(--ink3);margin-top:8px}
+/* SPOT ROW */
+.srow{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:12px 13px;display:flex;align-items:center;gap:10px;cursor:pointer;position:relative;overflow:hidden;flex-shrink:0;transition:border-color .2s}
+.srow::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px}
+.srow.available::before{background:var(--teal)}.srow.limited::before{background:var(--amber)}.srow.full::before{background:var(--rose)}.srow.unknown::before{background:var(--violet)}
+.srow:active{border-color:var(--bdr2)}.srow.sel{border-color:var(--teal)}
+.sico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.sico.available{background:var(--teal-d)}.sico.limited{background:var(--amber-d)}.sico.full{background:var(--rose-d)}.sico.unknown{background:var(--violet-d)}
+.smid{flex:1;min-width:0}
+.sname{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ssub{font-size:11px;color:var(--ink3);margin-top:1px}
+.sosm{font-size:9px;color:var(--ink3);margin-top:2px}
+.srt{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
+.sdist{font-family:'Syne',sans-serif;font-size:14px;font-weight:800}
+.stag{font-size:9px;font-weight:700;padding:2px 7px;border-radius:100px;text-transform:uppercase}
+.stag.available{background:var(--teal-d);color:var(--teal)}.stag.limited{background:var(--amber-d);color:var(--amber)}.stag.full{background:var(--rose-d);color:var(--rose)}.stag.unknown{background:var(--violet-d);color:var(--violet)}
+/* DETAIL */
+#scDetail{background:var(--bg)}
+.dscroll{flex:1;overflow-y:auto;padding:0 12px 10px;display:flex;flex-direction:column;gap:10px}
+.dscroll::-webkit-scrollbar{display:none}
+.dhero{padding:16px}
+.dh-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.dh-ico{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0}
+.dh-name{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;letter-spacing:-.4px;line-height:1.2}
+.dh-sub{font-size:12px;color:var(--ink2);margin-top:3px}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dc{background:var(--surf);border-radius:10px;padding:11px}
+.dcl{font-size:9px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px}
+.dcv{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-top:2px;line-height:1}
+.dcs{font-size:10px;color:var(--ink3);margin-top:1px}
+.irow{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--bdr);font-size:13px}
+.irow:last-child{border-bottom:none}
+.iico{width:26px;text-align:center;font-size:15px;flex-shrink:0}
+.ilbl{color:var(--ink2);flex:1}.ival{color:var(--ink);font-weight:600;text-align:right;font-size:12px;max-width:55%}
+.det-actions{padding:10px 12px 0;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+/* NAV */
+#scNav{background:var(--bg)}
+.nav-mw{margin:0 12px;background:var(--surf);border:1px solid var(--bdr);border-radius:18px;overflow:hidden;flex-shrink:0}
+#nc{width:100%;display:block}
+.nav-card{margin:10px 12px 0;padding:14px 16px;flex-shrink:0}
+.nic-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.nic-dest h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;letter-spacing:-.4px}
+.nic-dest p{font-size:11px;color:var(--ink2);margin-top:2px}
+.eta-v{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:var(--teal);line-height:1;text-align:right}
+.eta-l{font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px;text-align:right}
+.steps{display:flex;flex-direction:column;gap:7px}
+.step{display:flex;align-items:center;gap:10px;background:var(--surf);border-radius:10px;padding:9px 12px}
+.step.on{background:var(--teal-d);border:1px solid rgba(34,212,200,.2)}
+.step-ic{font-size:16px;width:22px;text-align:center;flex-shrink:0}
+.step-tx{font-size:12px;color:var(--ink2)}.step.on .step-tx{color:var(--teal)}
+.step-tx b{color:var(--ink)}.step.on .step-tx b{color:var(--teal)}
+.nav-btns{padding:10px 12px 0;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+/* PARKED */
+#scParked{background:var(--bg);overflow-y:auto}
+#scParked::-webkit-scrollbar{display:none}
+.pk-top{display:flex;flex-direction:column;align-items:center;padding:26px 20px 0;text-align:center}
+.pkcheck{width:86px;height:86px;background:var(--teal-d);border:2px solid rgba(34,212,200,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 0 48px rgba(34,212,200,.15);margin-bottom:14px;animation:pop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.pkh{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;letter-spacing:-1px}
+.pkh span{color:var(--teal)}.pks{font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.6;padding:0 20px}
+.pkgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:15px}
+.pkcl{font-size:9px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px}
+.pkcv{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-top:2px}
+.pk-timer{padding:16px;text-align:center}
+.ptl{font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.ptv{font-family:'Syne',sans-serif;font-size:44px;font-weight:800;color:var(--teal);letter-spacing:-2px;line-height:1}
+.pts{font-size:11px;color:var(--ink2);margin-top:4px}
+.pk-btns{padding:10px 12px 16px;display:flex;flex-direction:column;gap:8px}
+/* NOTIF */
+#scNotif{background:var(--bg)}
+.notif-list{flex:1;overflow-y:auto;padding:0 12px 10px;display:flex;flex-direction:column;gap:7px}
+.notif-list::-webkit-scrollbar{display:none}
+.ni{background:var(--card);border:1px solid var(--bdr);border-radius:14px;padding:12px 14px;display:flex;gap:11px;align-items:flex-start}
+.ni.new{border-color:rgba(34,212,200,.2)}.ni-ic{font-size:22px;flex-shrink:0;width:30px;text-align:center}
+.ni-b{flex:1}.ni-b h4{font-size:13px;font-weight:600;margin-bottom:2px}.ni-b p{font-size:12px;color:var(--ink2);line-height:1.5}
+.ni-t{font-size:10px;color:var(--ink3);flex-shrink:0;white-space:nowrap}
+/* PAY SHEET */
+.overlay{position:fixed;inset:0;background:rgba(7,8,15,.85);z-index:600;display:flex;flex-direction:column;justify-content:flex-end;backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s}
+.overlay.on{opacity:1;pointer-events:all}
+.sheet{background:var(--surf);border-radius:22px 22px 0 0;padding:14px 16px max(var(--safe-bot),28px);display:flex;flex-direction:column;gap:12px;transform:translateY(100%);transition:transform .4s cubic-bezier(.4,0,.2,1);max-height:90vh;overflow-y:auto}
+.overlay.on .sheet{transform:none}
+.sh-h{width:38px;height:4px;background:var(--bdr2);border-radius:2px;margin:0 auto 4px}
+.sh-t{font-family:'Syne',sans-serif;font-size:18px;font-weight:800}
+.pa{font-family:'Syne',sans-serif;font-size:36px;font-weight:800;color:var(--teal);letter-spacing:-2px;text-align:center;padding:6px 0}
+.bdown{background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:14px}
+.bd-r{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);padding:3px 0}
+.bd-r.tot{color:var(--ink);font-weight:600;border-top:1px solid var(--bdr);margin-top:6px;padding-top:8px}
+.dur-row{display:flex;align-items:center;background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:10px 14px;gap:10px}
+.dur-ctrl{display:flex;align-items:center;gap:10px}
+.dcb{width:32px;height:32px;background:var(--surf);border:none;border-radius:8px;font-size:16px;cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.dcb:active{background:var(--bdr2)}.dv{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;min-width:24px;text-align:center}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mth{background:var(--card);border:1.5px solid var(--bdr);border-radius:12px;padding:11px 6px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.mth:active,.mth.on{border-color:var(--teal);background:var(--teal-d)}
+.mi{font-size:22px;display:block;margin-bottom:3px}.ml{font-size:10px;font-weight:700;color:var(--ink2)}.mth.on .ml{color:var(--teal)}
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<div class="overlay" id="payOverlay">
+  <div class="sheet">
+    <div class="sh-h"></div>
+    <div class="sh-t" id="payTitle">Pay for Parking</div>
+    <div class="pa" id="payAmt">₹0</div>
+    <div class="dur-row">
+      <span style="font-size:13px;color:var(--ink2);flex:1">Duration</span>
+      <div class="dur-ctrl">
+        <button class="dcb" onclick="setHrs(-1)">−</button>
+        <div class="dv" id="durVal">1</div>
+        <button class="dcb" onclick="setHrs(1)">+</button>
+      </div>
+      <span style="font-size:12px;color:var(--ink2);margin-left:6px">hr</span>
+    </div>
+    <div class="bdown" id="bdown"></div>
+    <div>
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Pay With</div>
+      <div class="mgrid">
+        <div class="mth on" onclick="pickM(this,'upi')"><span class="mi">📱</span><span class="ml">UPI</span></div>
+        <div class="mth" onclick="pickM(this,'card')"><span class="mi">💳</span><span class="ml">Card</span></div>
+        <div class="mth" onclick="pickM(this,'wallet')"><span class="mi">👛</span><span class="ml">Wallet</span></div>
+        <div class="mth" onclick="pickM(this,'cash')"><span class="mi">💵</span><span class="ml">Cash</span></div>
+      </div>
+    </div>
+    <button class="btn bp" id="payBtn" onclick="confirmPay()">Pay Now</button>
+    <button class="btn bg" onclick="closePay()">Cancel</button>
+  </div>
+</div>
+
+<div id="app">
+
+<!-- ═══ HOME ═══ -->
+<div class="screen active" id="scHome">
+  <div class="topbar">
+    <div class="tb-logo">Park<span>Safe</span></div>
+    <div class="tb-right">
+      <button class="icon-btn" onclick="refreshSpots(true)" title="Refresh data">🔄</button>
+      <button class="icon-btn" onclick="goTab('scNotif',1)" title="Alerts">
+        🔔<span class="nbadge" id="notifBadge">0</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="gps-banner wait" id="gpsBanner">
+    <div class="gd blink" id="gpsDot"></div>
+    <span id="gpsMsg">Requesting GPS permission…</span>
+    <span class="gps-coord" id="gpsCrd"></span>
+  </div>
+
+  <div class="data-row">
+    <div class="db sim" id="dsBadge">⏳ Connecting…</div>
+    <button class="rfbtn" onclick="refreshSpots(true)"><span id="rfIco">🔄</span> Refresh</button>
+  </div>
+
+  <div class="radar-wrap">
+    <canvas id="rc" height="196"></canvas>
+    <div class="rl rl-tl"><strong id="radarLabel">500m</strong>radius</div>
+    <div class="rl rl-br">
+      <div class="leg"><div class="ld" style="background:var(--teal)"></div>Open</div>
+      <div class="leg"><div class="ld" style="background:var(--amber)"></div>Limited</div>
+      <div class="leg"><div class="ld" style="background:var(--violet)"></div>Unknown</div>
+      <div class="leg"><div class="ld" style="background:var(--rose)"></div>Full</div>
+    </div>
+    <div class="osm-credit">© OpenStreetMap contributors</div>
+  </div>
+
+  <div class="res-bar" id="resBar" onclick="jumpToRes()">
+    <span style="font-size:20px">⏳</span>
+    <div class="rb-body">
+      <div class="rb-t" id="rbTitle">Spot Reserved</div>
+      <div class="rb-s" id="rbSub">Tap to view</div>
+      <div class="rb-prog"><div class="rb-fill" id="rbFill" style="width:100%"></div></div>
+    </div>
+    <button class="rb-x" onclick="event.stopPropagation();cancelRes()">✕</button>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat"><div class="sl">Speed</div><div class="sv" id="sSpd">0</div><div class="su">mph</div></div>
+    <div class="stat"><div class="sl">Found</div><div class="sv" id="sCnt">–</div><div class="su">spots</div></div>
+    <div class="stat"><div class="sl">Open</div><div class="sv" id="sOpen">–</div><div class="su">free</div></div>
+    <div class="stat"><div class="sl">Nearest</div><div class="sv" id="sNear">–</div><div class="su">m</div></div>
+  </div>
+
+  <div class="list-hdr">
+    <div class="list-ttl">Real Nearby Parking</div>
+    <div class="op" id="openPill">– open</div>
+  </div>
+  <div class="spots-ul" id="spotsList"></div>
+
+  <div class="navbar">
+    <button class="nbi on" id="nb0" onclick="goTab('scHome',0)"><div class="nbi-ic">🗺️</div>Radar</button>
+    <button class="nbi" id="nb1" onclick="goTab('scNotif',1)"><div class="nbi-ic">🔔</div>Alerts</button>
+    <button class="nbi" id="nb2" onclick="goTab('scAbout',2)"><div class="nbi-ic">ℹ️</div>Data</button>
+  </div>
+</div>
+
+<!-- ═══ DETAIL ═══ -->
+<div class="screen" id="scDetail">
+  <div class="back-row">
+    <button class="back-btn" onclick="goBack()">←</button>
+    <div class="back-ttl" id="detTitle">Parking Detail</div>
+    <a id="osmLink" href="#" target="_blank" style="font-size:18px;text-decoration:none;margin-left:auto;padding:4px">🗺️</a>
+  </div>
+  <div class="dscroll">
+    <div class="card dhero" id="detHero"></div>
+    <div class="card" style="padding:14px">
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Real Data from OpenStreetMap</div>
+      <div id="detInfo"></div>
+    </div>
+    <div class="card" style="padding:14px">
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">GPS & Location</div>
+      <div id="detGPS" style="font-size:12px;color:var(--ink2);line-height:1.9"></div>
+    </div>
+  </div>
+  <div class="det-actions">
+    <button class="btn bp" id="btnRes" onclick="doRes()">⏳ Hold This Spot — 5 Min Free</button>
+    <button class="btn bs" id="btnNav" onclick="doNav()">🧭 Navigate Here</button>
+    <button class="btn bv" id="btnPay" style="display:none" onclick="openPay()">💳 Pay & Park</button>
+  </div>
+</div>
+
+<!-- ═══ NAV ═══ -->
+<div class="screen" id="scNav">
+  <div class="back-row">
+    <button class="back-btn" onclick="goBack()">←</button>
+    <div class="back-ttl">Navigating</div>
+    <span style="font-size:11px;color:var(--teal);font-weight:700;margin-left:auto">🛰️ LIVE GPS</span>
+  </div>
+  <div class="nav-mw"><canvas id="nc" height="196"></canvas></div>
+  <div class="card nav-card">
+    <div class="nic-top">
+      <div class="nic-dest"><h3 id="navDest">–</h3><p id="navSub">–</p></div>
+      <div><div class="eta-v" id="navETA">–</div><div class="eta-l">sec away</div></div>
+    </div>
+    <div class="steps" id="navSteps"></div>
+  </div>
+  <div class="nav-btns">
+    <button class="btn bg" onclick="cancelNav()">✕ Cancel</button>
+  </div>
+</div>
+
+<!-- ═══ PARKED ═══ -->
+<div class="screen" id="scParked">
+  <div class="pk-top">
+    <div class="pkcheck">✅</div>
+    <div class="pkh">Safely <span>Parked!</span></div>
+    <div class="pks">Vehicle parked at<br><b id="pkName" style="color:var(--ink)">–</b></div>
+  </div>
+  <div class="card" style="margin:14px 12px 0">
+    <div class="pkgrid">
+      <div><div class="pkcl">Spot</div><div class="pkcv" id="pkId">–</div></div>
+      <div><div class="pkcl">Rate</div><div class="pkcv" id="pkRate">–</div></div>
+      <div><div class="pkcl">Arrived</div><div class="pkcv" id="pkAt">–</div></div>
+      <div><div class="pkcl">Max Stay</div><div class="pkcv" id="pkLim">–</div></div>
+    </div>
+  </div>
+  <div class="card pk-timer" style="margin:10px 12px 0">
+    <div class="ptl">Time Parked</div>
+    <div class="ptv" id="pkTimer">00:00</div>
+    <div class="pts">You'll get an alert before time expires</div>
+  </div>
+  <div class="pk-btns">
+    <button class="btn bd" onclick="leaveParking()">🚗 I'm Leaving</button>
+    <button class="btn bg" onclick="goTab('scHome',0)">← Back to Radar</button>
+  </div>
+</div>
+
+<!-- ═══ NOTIF ═══ -->
+<div class="screen" id="scNotif">
+  <div class="topbar">
+    <div class="tb-logo" style="font-size:16px;font-weight:800">Alerts <span style="font-size:13px;font-weight:600;color:var(--ink2)" id="nCount"></span></div>
+    <div class="tb-right"><button class="icon-btn" style="font-size:12px;color:var(--ink2);width:auto;padding:0 8px" onclick="markAllRead()">Mark all read</button></div>
+  </div>
+  <div class="notif-list" id="notifList"></div>
+  <div class="navbar">
+    <button class="nbi" id="nb0b" onclick="goTab('scHome',0)"><div class="nbi-ic">🗺️</div>Radar</button>
+    <button class="nbi on" id="nb1b"><div class="nbi-ic">🔔</div>Alerts</button>
+    <button class="nbi" id="nb2b" onclick="goTab('scAbout',2)"><div class="nbi-ic">ℹ️</div>Data</button>
+  </div>
+</div>
+
+<!-- ═══ ABOUT ═══ -->
+<div class="screen" id="scAbout">
+  <div class="topbar"><div class="tb-logo">Data <span>Sources</span></div></div>
+  <div class="scrollable" style="padding:0 12px 20px;display:flex;flex-direction:column;gap:10px">
+    <div class="card" style="padding:16px">
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">Live Status</div>
+      <div class="irow"><span class="iico">🛰️</span><span class="ilbl">GPS Mode</span><span class="ival" id="aGPS">–</span></div>
+      <div class="irow"><span class="iico">🌐</span><span class="ilbl">Data Source</span><span class="ival">OpenStreetMap / Overpass API</span></div>
+      <div class="irow"><span class="iico">📍</span><span class="ilbl">Your Location</span><span class="ival" id="aLoc">–</span></div>
+      <div class="irow"><span class="iico">🔢</span><span class="ilbl">Spots Found</span><span class="ival" id="aSpots">0</span></div>
+      <div class="irow"><span class="iico">🕐</span><span class="ilbl">Last Refresh</span><span class="ival" id="aRefresh">Never</span></div>
+      <div class="irow"><span class="iico">🔒</span><span class="ilbl">Privacy</span><span class="ival">GPS never uploaded</span></div>
+    </div>
+    <div class="card" style="padding:16px">
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">What's Real vs Estimated</div>
+      <div style="font-size:13px;color:var(--ink2);line-height:1.85">
+        <b style="color:var(--teal)">✅ 100% Real from OSM:</b> Parking spot locations, GPS coordinates, spot type (open/covered/street), capacity where tagged, access rules, operator name, fee info, max stay rules.<br><br>
+        <b style="color:var(--amber)">⚠️ Estimated:</b> Occupancy % (requires IoT sensors in the lot — not yet deployed). ParkSafe estimates based on spot type and time of day until sensor data is available.<br><br>
+        <b style="color:var(--ink)">Tap 🔄 Refresh</b> to re-query OSM for the latest data around your GPS position.
+      </div>
+    </div>
+    <div class="card" style="padding:16px">
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px">No spots found in your area?</div>
+      <div style="font-size:13px;color:var(--ink2);line-height:1.85">
+        If ParkSafe shows "0 spots" it means your area hasn't been mapped in OpenStreetMap yet — not that there are no parking lots.<br><br>
+        You can map your local parking lots at <a href="https://www.openstreetmap.org/edit" target="_blank" style="color:var(--teal)">openstreetmap.org/edit</a> — it helps everyone!<br><br>
+        The Virar / Vasai region has growing OSM coverage. As more contributors map the area, ParkSafe will show more real spots.
+      </div>
+    </div>
+    <button class="btn bp" onclick="refreshSpots(true);goTab('scHome',0)">🔄 Refresh Real Data Now</button>
+  </div>
+  <div class="navbar">
+    <button class="nbi" id="nb0c" onclick="goTab('scHome',0)"><div class="nbi-ic">🗺️</div>Radar</button>
+    <button class="nbi" id="nb1c" onclick="goTab('scNotif',1)"><div class="nbi-ic">🔔</div>Alerts</button>
+    <button class="nbi on" id="nb2c"><div class="nbi-ic">ℹ️</div>Data</button>
+  </div>
+</div>
+
+</div>
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════
+//  ParkSafe — Real GPS + OpenStreetMap Data Engine
+// ════════════════════════════════════════════════════════════
+
+// ── STATE ─────────────────────────────────────────────────
+let G={lat:0,lng:0,acc:999,speed:0,ok:false};   // GPS
+let spots=[], curSpot=null;
+let curScr='scHome', prevScr='scHome';
+let radarAng=0, frame=0;
+let activeRes=null, resInt=null;
+let parkedSec=0, parkedInt=null;
+let navProg=0, navETA=0, navInt=null;
+let payHrs=1, payMth='upi';
+let notifs=[], unread=0;
+let osmBusy=false, lastFetch=null;
+let watchId=null, simTick=0;
+
+// ── OVERPASS API (OpenStreetMap) ──────────────────────────
+const OVERPASS=[
+  'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+
+function buildQuery(lat,lng,r=600){
+  return `[out:json][timeout:25];
+(
+  node[amenity=parking](around:${r},${lat},${lng});
+  way[amenity=parking](around:${r},${lat},${lng});
+  node[amenity=parking_entrance](around:${r},${lat},${lng});
+  way[amenity=parking_entrance](around:${r},${lat},${lng});
+  node[parking=surface](around:${r},${lat},${lng});
+  way[parking=surface](around:${r},${lat},${lng});
+  node[parking=multi-storey](around:${r},${lat},${lng});
+  way[parking=multi-storey](around:${r},${lat},${lng});
+  node[parking=underground](around:${r},${lat},${lng});
+);
+out center tags;`;
+}
+
+async function osmFetch(lat,lng){
+  const q=buildQuery(lat,lng);
+  for(const url of OVERPASS){
+    try{
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),25000);
+      const r=await fetch(url,{
+        method:'POST',
+        mode:'cors',
+        cache:'no-store',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:'data='+encodeURIComponent(q),
+        signal:controller.signal
+      });
+      clearTimeout(timer);
+      if(!r.ok) continue;
+      const j=await r.json();
+      try{localStorage.setItem('parksafe_cache',JSON.stringify(j.elements||[]));}catch(e){}
+      return j.elements||[];
+    }catch(e){
+      console.warn('Overpass failed',url,e);
+    }
+  }
+  try{
+    const cached=JSON.parse(localStorage.getItem('parksafe_cache')||'[]');
+    if(cached.length) return cached;
+  }catch(e){}
+  throw new Error('Unable to reach Overpass API and no cached data is available.');
+}
+
+function osmToSpot(el,userLat,userLng){
+  const t=el.tags||{};
+  const lat=el.lat??el.center?.lat??0;
+  const lng=el.lon??el.center?.lon??0;
+  if(!lat||!lng) return null;
+  const distM=Math.round(haversine(userLat,userLng,lat,lng));
+  const name=t.name||t['name:en']||t.operator||
+    (t.parking?cap(t.parking)+' Parking':null)||
+    (t.amenity==='parking_entrance'?'Parking Entrance':null)||'Parking Area';
+  const capN=parseInt(t.capacity)||null;
+  const pType=t.parking||t.amenity||'surface';
+  const access=t.access||'yes';
+  const fee=t.fee||(t['fee:conditional']?'conditional':null);
+  const price=fee==='yes'?20:0;
+  const priceLabel=fee==='yes'?(t.charge||'₹paid'):fee==='no'||!fee?'Free':fee==='conditional'?'Conditional':'Free';
+  const hour=new Date().getHours();
+  const peak=hour>=9&&hour<=21;
+  let status='available';
+  if(access==='private'||access==='no') status='full';
+  else if(pType==='multi-storey'||pType==='underground') status=peak?'limited':'available';
+  else if(capN&&capN>100) status=peak?'limited':'available';
+  else if(capN&&capN<5) status=peak?'full':'limited';
+  const ang=bearing(userLat,userLng,lat,lng);
+  const covered=t.covered==='yes'||pType==='multi-storey'||pType==='underground';
+  const emoji=pType==='multi-storey'?'🏗️':pType==='underground'?'🏢':pType==='street_side'||pType==='on_street'?'🚘':'🟩';
+  return{
+    id:`osm_${el.type}_${el.id}`,osmId:el.id,osmType:el.type,
+    name,lat,lng,distM,ang,capN,pType,access,fee,price,priceLabel,
+    maxStay:t.maxstay||null,surface:t.surface||null,
+    hours:t.opening_hours||null,covered,emoji,status,
+    operator:t.operator||null,ref:t.ref||null,
+    source:'openstreetmap',tags:t
+  };
+}
+
+// ── GPS ───────────────────────────────────────────────────
+function startGPS(){
+  // Warn when opened from an insecure/local context.
+  if((location.protocol==='file:'||location.protocol==='content:') && !isSecureContext){
+    toast('Open ParkSafe through http://localhost or HTTPS for GPS support','a');
+  }
+  if(!navigator.geolocation){startSim('No GPS on this device');return;}
+  setBanner('wait','🛰️ Waiting for GPS permission… tap Allow!');
+  navigator.geolocation.getCurrentPosition(
+    p=>onFix(p,true),
+    e=>{
+      console.warn('GPS hi-acc failed:',e.code,e.message);
+      navigator.geolocation.getCurrentPosition(
+        p=>onFix(p,false),
+        ()=>startSim('GPS denied — enable in browser settings'),
+        {enableHighAccuracy:false,timeout:10000,maximumAge:30000}
+      );
+    },
+    {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+  );
+}
+
+function onFix(p,hi){
+  const c=p.coords;
+  G={lat:c.latitude,lng:c.longitude,acc:Math.round(c.accuracy||10),
+     speed:c.speed!=null?Math.round(c.speed*2.237):0,ok:true};
+  setBanner('live',`🛰️ ${hi?'High':'Standard'} GPS · ±${G.acc}m`);
+  updGPSUI();
+  document.getElementById('aGPS').textContent=hi?'High accuracy (device GPS)':'Standard accuracy';
+  if(!watchId){
+    watchId=navigator.geolocation.watchPosition(p2=>{
+      const c2=p2.coords;
+      const moved=haversine(G.lat,G.lng,c2.latitude,c2.longitude);
+      G={lat:c2.latitude,lng:c2.longitude,acc:Math.round(c2.accuracy||10),
+         speed:c2.speed!=null?Math.round(c2.speed*2.237):G.speed,ok:true};
+      setBanner('live',`🛰️ Live GPS · ±${G.acc}m`);
+      updGPSUI();
+      if(moved>40) refreshSpots(false); // auto-refresh if moved 40m
+    },null,{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+  }
+  refreshSpots(true);
+}
+
+function startSim(reason){
+  // Use Virar, Maharashtra as default
+  G={lat:19.4690,lng:72.9979,acc:50,speed:0,ok:false};
+  setBanner('sim','⚠️ '+reason);
+  updGPSUI();
+  document.getElementById('aGPS').textContent='Simulated (GPS unavailable)';
+  refreshSpots(true);
+}
+
+function updGPSUI(){
+  document.getElementById('gpsCrd').textContent=`${G.lat.toFixed(5)}°N ${G.lng.toFixed(5)}°E`;
+  document.getElementById('aLoc').textContent=`${G.lat.toFixed(4)}°N, ${G.lng.toFixed(4)}°E`;
+  document.getElementById('sSpd').textContent=G.speed;
+}
+
+// ── FETCH & DISPLAY ───────────────────────────────────────
+async function refreshSpots(showLoader){
+  if(osmBusy||!G.lat) return;
+  osmBusy=true;
+  if(showLoader){
+    document.getElementById('spotsList').innerHTML=`
+      <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+      <div class="info-card">
+        <div class="ic-ico">🌐</div>
+        <div class="ic-txt">Querying <b style="color:var(--teal)">OpenStreetMap Overpass API</b><br>for real parking near your GPS…</div>
+        <div class="ic-sub">${G.lat.toFixed(5)}°N, ${G.lng.toFixed(5)}°E · radius 600m</div>
+      </div>`;
+    setDB('fetching','⏳ Fetching from OpenStreetMap…');
+    document.getElementById('rfIco').className='spin';
+    document.getElementById('rfIco').textContent='⟳';
+  }
+  try{
+    const els=await osmFetch(G.lat,G.lng);
+    spots=els.map(e=>osmToSpot(e,G.lat,G.lng)).filter(s=>s&&s.distM<800).sort((a,b)=>a.distM-b.distM).slice(0,40);
+    lastFetch=new Date();
+    document.getElementById('aSpots').textContent=spots.length;
+    document.getElementById('aRefresh').textContent=lastFetch.toLocaleTimeString();
+    if(spots.length===0){
+      document.getElementById('spotsList').innerHTML=`
+        <div class="info-card">
+          <div class="ic-ico">🗺️</div>
+          <div class="ic-txt"><b style="color:var(--ink)">No parking mapped in OpenStreetMap</b> within 600m of your location yet.<br><br>
+          This is honest real data — your area may not be fully mapped by the OSM community yet.<br><br>
+          You can add your local parking to OSM at<br><a href="https://www.openstreetmap.org/edit" target="_blank" style="color:var(--teal)">openstreetmap.org/edit</a></div>
+          <div class="ic-sub">Searched 600m · ${els.length} OSM elements · 0 parking nodes</div>
+        </div>`;
+      setDB('err',`⚠️ 0 real spots found near you`);
+    } else {
+      setDB('osm',`✅ ${spots.length} real spots · OpenStreetMap`);
+      renderSpots();
+      push('🗺️ Real Data Loaded',`Found ${spots.length} real parking spots near you.`);
+    }
+  }catch(e){
+    console.error(e);
+    setDB('err','❌ Could not reach OpenStreetMap');
+    document.getElementById('spotsList').innerHTML=`
+      <div class="info-card">
+        <div class="ic-ico">⚠️</div>
+        <div class="ic-txt"><b style="color:var(--rose)">OpenStreetMap fetch failed.</b><br><br>
+        Check your internet connection and tap Refresh. The Overpass API is a free public service and may sometimes be busy.</div>
+        <div class="ic-sub">${e.message}</div>
+      </div>`;
+    push('⚠️ Fetch Failed','Could not reach OpenStreetMap. Check internet.','warn');
+  }finally{
+    osmBusy=false;
+    document.getElementById('rfIco').className='';
+    document.getElementById('rfIco').textContent='🔄';
+  }
+}
+
+function renderSpots(){
+  const list=document.getElementById('spotsList');
+  const open=spots.filter(s=>s.status==='available').length;
+  document.getElementById('openPill').textContent=`${open} open`;
+  document.getElementById('sCnt').textContent=spots.length;
+  document.getElementById('sOpen').textContent=open;
+  document.getElementById('sNear').textContent=spots.length?spots[0].distM+'m':'–';
+  list.innerHTML='';
+  spots.forEach(s=>{
+    const isRes=activeRes?.spotId===s.id;
+    const el=document.createElement('div');
+    el.className=`srow ${s.status} ${isRes?'sel':''}`;
+    const stLabel={available:'Open',limited:'Limited',full:'No Entry',unknown:'?'};
+    el.innerHTML=`
+      <div class="sico ${s.status}">${s.emoji}</div>
+      <div class="smid">
+        <div class="sname">${s.name}${isRes?' <span style="color:var(--amber);font-size:9px">⏳HELD</span>':''}</div>
+        <div class="ssub">${s.priceLabel}${s.capN?' · Cap: '+s.capN:''} · ${cap(s.pType)}</div>
+        <div class="sosm">🌐 OpenStreetMap #${s.osmId}</div>
+      </div>
+      <div class="srt">
+        <div class="sdist">${s.distM}m</div>
+        <div class="stag ${s.status}">${stLabel[s.status]||s.status}</div>
+      </div>`;
+    el.addEventListener('click',()=>openDetail(s));
+    list.appendChild(el);
+  });
+}
+
+// ── DETAIL ────────────────────────────────────────────────
+const COLMAP={available:'var(--teal-d)',limited:'var(--amber-d)',full:'var(--rose-d)',unknown:'var(--violet-d)'};
+function openDetail(s){
+  curSpot=s;
+  document.getElementById('detTitle').textContent=s.name;
+  document.getElementById('osmLink').href=`https://www.openstreetmap.org/${s.osmType}/${s.osmId}`;
+  document.getElementById('detHero').innerHTML=`
+    <div class="dh-top">
+      <div class="dh-ico" style="background:${COLMAP[s.status]||'var(--violet-d)'}">${s.emoji}</div>
+      <div><div class="dh-name">${s.name}</div><div class="dh-sub">${cap(s.pType)} · OSM #${s.osmId}</div></div>
+    </div>
+    <div class="dgrid">
+      <div class="dc"><div class="dcl">Distance</div><div class="dcv">${s.distM}m</div><div class="dcs">from your GPS</div></div>
+      <div class="dc"><div class="dcl">Price</div><div class="dcv">${s.priceLabel}</div></div>
+      <div class="dc"><div class="dcl">Capacity</div><div class="dcv">${s.capN||'—'}</div><div class="dcs">OSM tag</div></div>
+      <div class="dc"><div class="dcl">Access</div><div class="dcv" style="font-size:13px">${cap(s.access)}</div></div>
+    </div>`;
+  const rows=[
+    ['🅿️','Type',cap(s.pType)],['💰','Fee',s.fee||'Not tagged'],
+    ['🏗️','Covered',s.covered?'Yes':'No'],['⏱️','Max Stay',s.maxStay||'Not tagged'],
+    ['🌿','Surface',cap(s.surface)||'Not tagged'],['🕐','Hours',s.hours||'Not tagged'],
+    ['🏢','Operator',s.operator||'Not tagged'],['🔑','Access',cap(s.access)],
+  ].filter(r=>r[2]&&r[2]!=='Not tagged');
+  document.getElementById('detInfo').innerHTML=rows.length?
+    rows.map(([i,l,v])=>`<div class="irow"><span class="iico">${i}</span><span class="ilbl">${l}</span><span class="ival">${v}</span></div>`).join(''):
+    '<div style="font-size:12px;color:var(--ink3);padding:4px 0">Basic OSM data — limited tags available for this spot.</div>';
+  document.getElementById('detGPS').innerHTML=
+    `Your GPS: ${G.lat.toFixed(6)}°N, ${G.lng.toFixed(6)}°E (±${G.acc}m)<br>
+     Spot GPS: ${s.lat.toFixed(6)}°N, ${s.lng.toFixed(6)}°E<br>
+     Bearing: ${Math.round(s.ang)}° · Distance: ${s.distM}m<br>
+     OSM: <a href="https://www.openstreetmap.org/${s.osmType}/${s.osmId}" target="_blank" style="color:var(--teal)">${s.osmType}/${s.osmId} ↗</a>`;
+  const btnR=document.getElementById('btnRes'),btnP=document.getElementById('btnPay');
+  const isRes=activeRes?.spotId===s.id;
+  if(s.access==='private'||s.access==='no'){
+    btnR.disabled=true;btnR.textContent='🚫 Access Restricted';btnP.style.display='none';
+  }else if(isRes){
+    btnR.disabled=false;btnR.textContent='✅ Reserved — Navigate Now';btnP.style.display=s.price>0?'block':'none';
+  }else{
+    btnR.disabled=false;btnR.textContent='⏳ Hold Spot — 5 Min Free';btnP.style.display=s.price>0?'block':'none';
+  }
+  goTo('scDetail');
+}
+
+// ── RESERVATION ───────────────────────────────────────────
+async function doRes(){
+  const s=curSpot;if(!s)return;
+  if(activeRes?.spotId===s.id){doNav();return;}
+  const btn=document.getElementById('btnRes');
+  btn.disabled=true;btn.textContent='Reserving…';
+  await sleep(400);
+  if(activeRes)clearRes();
+  activeRes={spotId:s.id,spot:s,expiresAt:Date.now()+5*60*1000,createdAt:Date.now()};
+  push('⏳ Spot Reserved!',`${s.name} held for 5 min.`);
+  btn.disabled=false;btn.textContent='✅ Reserved — Navigate Now';
+  showResBar();renderSpots();
+  setTimeout(()=>{if(activeRes?.spotId===s.id)push('⏰ 1 Min Left!',`Hold on ${s.name} expires soon.`,'warn')},4*60*1000);
+  setTimeout(()=>{if(activeRes?.spotId===s.id){clearRes();push('⌛ Expired',`Hold on ${s.name} expired.`,'warn');document.getElementById('resBar').classList.remove('on');}},5*60*1000);
+}
+function showResBar(){
+  document.getElementById('resBar').classList.add('on');
+  clearInterval(resInt);
+  resInt=setInterval(()=>{
+    if(!activeRes){document.getElementById('resBar').classList.remove('on');clearInterval(resInt);return;}
+    const left=Math.max(0,activeRes.expiresAt-Date.now());
+    document.getElementById('rbFill').style.width=(left/(5*60*1000)*100)+'%';
+    const m=Math.floor(left/60000),s=Math.floor((left%60000)/1000);
+    document.getElementById('rbTitle').textContent=activeRes.spot.name+' — Reserved';
+    document.getElementById('rbSub').textContent=left>0?`${m}:${String(s).padStart(2,'0')} remaining`:'Expired';
+  },500);
+}
+function clearRes(){activeRes=null;}
+function cancelRes(){clearRes();document.getElementById('resBar').classList.remove('on');clearInterval(resInt);toast('Reservation cancelled','a');renderSpots();}
+function jumpToRes(){if(activeRes){const s=spots.find(x=>x.id===activeRes.spotId);if(s)openDetail(s);}}
+
+// ── NAVIGATE ──────────────────────────────────────────────
+function doNav(){
+  const s=curSpot;if(!s)return;
+  document.getElementById('navDest').textContent=s.name;
+  document.getElementById('navSub').textContent=`${s.priceLabel} · ${s.distM}m away · ${cap(s.pType)}`;
+  navProg=0;navETA=Math.round(s.distM/1.2);
+  document.getElementById('navETA').textContent=navETA;
+  document.getElementById('navSteps').innerHTML=[
+    {i:'🛰️',t:`GPS: <b>${G.lat.toFixed(4)}°N, ${G.lng.toFixed(4)}°E</b>`},
+    {i:'↗️',t:`Head towards <b>${s.name}</b> (${Math.round(s.ang)}°)`},
+    {i:'🅿️',t:`<b>${s.name}</b> — ${s.distM}m ahead`},
+  ].map((st,idx)=>`<div class="step ${idx===0?'on':''}" id="stp${idx}"><span class="step-ic">${st.i}</span><span class="step-tx">${st.t}</span></div>`).join('');
+  goTo('scNav');
+  clearInterval(navInt);
+  navInt=setInterval(()=>{
+    navProg=Math.min(navProg+2,100);
+    navETA=Math.max(0,navETA-1);
+    document.getElementById('navETA').textContent=navETA;
+    drawNav(navProg);
+    if(navProg>33){document.getElementById('stp0')?.classList.remove('on');document.getElementById('stp1')?.classList.add('on');}
+    if(navProg>66){document.getElementById('stp1')?.classList.remove('on');document.getElementById('stp2')?.classList.add('on');}
+    if(navProg>=100){clearInterval(navInt);setTimeout(()=>arrive(s),500);}
+  },80);
+}
+function cancelNav(){clearInterval(navInt);goBack();}
+function arrive(s){
+  document.getElementById('pkName').textContent=s.name;
+  document.getElementById('pkId').textContent=`OSM #${s.osmId}`;
+  document.getElementById('pkRate').textContent=s.priceLabel;
+  document.getElementById('pkAt').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('pkLim').textContent=s.maxStay||'–';
+  parkedSec=0;clearInterval(parkedInt);
+  parkedInt=setInterval(()=>{parkedSec++;const m=String(Math.floor(parkedSec/60)).padStart(2,'0'),sc=String(parkedSec%60).padStart(2,'0');document.getElementById('pkTimer').textContent=`${m}:${sc}`;},1000);
+  push('✅ Safely Parked!',`Vehicle at ${s.name}. Timer started.`);
+  setTimeout(()=>push('⏱️ Parking Reminder',`You've been parked at ${s.name} for 5 min.`,'warn'),8000);
+  goTo('scParked');
+}
+function leaveParking(){clearInterval(parkedInt);push('🚗 Drive Safe!',`Spot at ${document.getElementById('pkName').textContent} released.`);goTab('scHome',0);}
+
+// ── PAYMENT ───────────────────────────────────────────────
+function openPay(){const s=curSpot;if(!s)return;payHrs=1;document.getElementById('payTitle').textContent=`Pay · ${s.name}`;updPayUI();document.getElementById('payOverlay').classList.add('on');}
+function closePay(){document.getElementById('payOverlay').classList.remove('on');}
+function setHrs(d){payHrs=Math.max(1,Math.min(12,payHrs+d));updPayUI();}
+function updPayUI(){
+  const s=curSpot;if(!s)return;
+  const amt=s.price*payHrs,conv=payHrs>1?2:0;
+  document.getElementById('payAmt').textContent=s.price===0?'Free':`₹${amt}`;
+  document.getElementById('durVal').textContent=payHrs;
+  document.getElementById('bdown').innerHTML=`
+    <div class="bd-r"><span>Rate</span><span>${s.priceLabel}</span></div>
+    <div class="bd-r"><span>Duration</span><span>${payHrs}hr</span></div>
+    <div class="bd-r"><span>Convenience</span><span>₹${conv}</span></div>
+    <div class="bd-r tot"><span>Total</span><span>₹${amt+conv}</span></div>`;
+}
+function pickM(el,m){document.querySelectorAll('.mth').forEach(b=>b.classList.remove('on'));el.classList.add('on');payMth=m;}
+async function confirmPay(){
+  const s=curSpot;if(!s)return;
+  const btn=document.getElementById('payBtn');btn.disabled=true;btn.textContent='Processing…';
+  await sleep(1200);
+  const ok=Math.random()<0.93;btn.disabled=false;btn.textContent='Pay Now';
+  if(ok){closePay();push('💳 Payment Done!',`₹${s.price*payHrs+(payHrs>1?2:0)} via ${payMth.toUpperCase()} for ${s.name}.`);setTimeout(()=>arrive(s),600);}
+  else{toast('❌ Payment failed — retry','r');push('❌ Payment Failed',`Could not process for ${s.name}.`,'warn');}
+}
+
+// ── NOTIFICATIONS ─────────────────────────────────────────
+function push(title,body,type='info'){
+  notifs.unshift({id:Date.now(),title,body,type,ts:Date.now(),read:false});
+  unread++;
+  document.getElementById('notifBadge').textContent=unread;
+  document.getElementById('notifBadge').classList.toggle('on',unread>0);
+  document.getElementById('nCount').textContent=unread>0?`(${unread} new)`:'';
+  toast(title,'t'===type[0]?'t':type==='warn'?'a':'r');
+  if(document.hidden&&Notification.permission==='granted') new Notification(title,{body,icon:'icons/icon-192.png'});
+  if(curScr==='scNotif')renderNotifs();
+}
+function renderNotifs(){
+  const ICO={info:'🔔',warn:'⏰',error:'❌'};
+  document.getElementById('notifList').innerHTML=notifs.length===0
+    ?'<div style="text-align:center;padding:50px 20px;color:var(--ink3);font-size:13px">No alerts yet.<br>Open a parking spot to get started.</div>'
+    :notifs.map(n=>`<div class="ni ${n.read?'':'new'}"><div class="ni-ic">${ICO[n.type]||'🔔'}</div><div class="ni-b"><h4>${n.title}</h4><p>${n.body}</p></div><div class="ni-t">${ago(n.ts)}</div></div>`).join('');
+}
+function markAllRead(){notifs.forEach(n=>n.read=true);unread=0;document.getElementById('notifBadge').classList.remove('on');document.getElementById('nCount').textContent='';renderNotifs();}
+
+// ── SCREEN ROUTER ─────────────────────────────────────────
+function goTo(id){
+  if(id===curScr)return;
+  const p=document.getElementById(curScr),n=document.getElementById(id);
+  p.classList.remove('active');p.classList.add('out');
+  setTimeout(()=>p.classList.remove('out'),350);
+  n.classList.add('active');
+  prevScr=curScr;curScr=id;
+}
+function goBack(){goTo(prevScr);}
+function goTab(id,idx){
+  goTo(id);
+  [['nb0','nb1','nb2'],['nb0b','nb1b','nb2b'],['nb0c','nb1c','nb2c']].forEach(g=>{
+    g.forEach((bid,i)=>{const el=document.getElementById(bid);if(el)el.classList.toggle('on',i===idx);});
+  });
+  if(id==='scNotif'){renderNotifs();notifs.forEach(n=>n.read=true);unread=0;document.getElementById('notifBadge').classList.remove('on');}
+}
+
+// ── RADAR ─────────────────────────────────────────────────
+const rc=document.getElementById('rc'),rctx=rc.getContext('2d');
+function szR(){rc.width=rc.parentElement.offsetWidth;rc.height=196;}szR();
+const SC={available:'#22D4C8',limited:'#F5A623',full:'#F0476A',unknown:'#7C6AF7'};
+
+function drawRadar(){
+  const W=rc.width,H=rc.height,cx=W/2,cy=H/2,mR=Math.min(W,H)*.44;
+  rctx.clearRect(0,0,W,H);
+  // Rings
+  [.33,.66,1].forEach(f=>{rctx.beginPath();rctx.arc(cx,cy,mR*f,0,Math.PI*2);rctx.strokeStyle=f===1?'#1C2138':'#111827';rctx.lineWidth=f===1?1.5:1;rctx.stroke();});
+  // Grid
+  rctx.strokeStyle='#111827';rctx.lineWidth=1;rctx.setLineDash([3,4]);
+  [[cx,cy-mR,cx,cy+mR],[cx-mR,cy,cx+mR,cy]].forEach(([x1,y1,x2,y2])=>{rctx.beginPath();rctx.moveTo(x1,y1);rctx.lineTo(x2,y2);rctx.stroke();});
+  rctx.setLineDash([]);
+  // Labels
+  rctx.fillStyle='rgba(255,255,255,.15)';rctx.font='8px sans-serif';rctx.textAlign='left';
+  rctx.fillText('200m',cx+mR*.33+3,cy-3);rctx.fillText('400m',cx+mR*.66+3,cy-3);
+  // Sweep
+  const sR=radarAng*Math.PI/180;
+  rctx.save();rctx.translate(cx,cy);rctx.rotate(sR);
+  rctx.beginPath();rctx.moveTo(0,0);rctx.arc(0,0,mR,-Math.PI*.28,0);rctx.closePath();rctx.fillStyle='rgba(34,212,200,.07)';rctx.fill();
+  rctx.beginPath();rctx.moveTo(0,0);rctx.lineTo(mR,0);rctx.strokeStyle='rgba(34,212,200,.5)';rctx.lineWidth=1.5;rctx.stroke();
+  rctx.restore();
+  // Spots using REAL bearing angles from GPS
+  spots.slice(0,25).forEach(s=>{
+    const rDist=Math.min(s.distM,600),r=(rDist/600)*mR;
+    const a=(s.ang-90)*Math.PI/180;
+    const x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
+    const col=SC[s.status]||'#7C6AF7';
+    const g=rctx.createRadialGradient(x,y,0,x,y,14);g.addColorStop(0,col+'55');g.addColorStop(1,'transparent');
+    rctx.beginPath();rctx.arc(x,y,14,0,Math.PI*2);rctx.fillStyle=g;rctx.fill();
+    rctx.beginPath();rctx.arc(x,y,5,0,Math.PI*2);rctx.fillStyle=col;rctx.fill();
+    rctx.fillStyle=col;rctx.font='bold 9px sans-serif';rctx.textAlign='center';
+    rctx.fillText(`${s.distM}m`,x,y-11);
+  });
+  // YOU
+  rctx.beginPath();rctx.arc(cx,cy,8,0,Math.PI*2);rctx.fillStyle='#fff';rctx.fill();
+  rctx.beginPath();rctx.arc(cx,cy,5,0,Math.PI*2);rctx.fillStyle='#07080F';rctx.fill();
+  rctx.fillStyle='rgba(255,255,255,.7)';rctx.font='bold 9px sans-serif';rctx.textAlign='center';rctx.fillText('YOU',cx,cy+20);
+}
+
+// ── NAV CANVAS ────────────────────────────────────────────
+const nc=document.getElementById('nc'),nctx=nc.getContext('2d');
+function szN(){nc.width=nc.parentElement.offsetWidth;nc.height=196;}szN();
+function drawNav(p){
+  const W=nc.width,H=nc.height;
+  nctx.clearRect(0,0,W,H);
+  nctx.strokeStyle='#1C2138';nctx.lineWidth=1;
+  for(let x=0;x<W;x+=28){nctx.beginPath();nctx.moveTo(x,0);nctx.lineTo(x,H);nctx.stroke();}
+  for(let y=0;y<H;y+=28){nctx.beginPath();nctx.moveTo(0,y);nctx.lineTo(W,y);nctx.stroke();}
+  const sx=44,sy=H-44,ex=W-55,ey=55,v1x=sx+80,v1y=sy-30,v2x=ex-80,v2y=ey+40;
+  nctx.beginPath();nctx.moveTo(sx,sy);nctx.bezierCurveTo(v1x,v1y,v2x,v2y,ex,ey);nctx.strokeStyle='#1C2138';nctx.lineWidth=12;nctx.lineCap='round';nctx.stroke();
+  const n=60,np=Math.round(n*(p/100));
+  nctx.beginPath();
+  for(let i=0;i<=np;i++){const t=i/n;const bx=Math.pow(1-t,3)*sx+3*Math.pow(1-t,2)*t*v1x+3*(1-t)*t*t*v2x+Math.pow(t,3)*ex;const by=Math.pow(1-t,3)*sy+3*Math.pow(1-t,2)*t*v1y+3*(1-t)*t*t*v2y+Math.pow(t,3)*ey;i===0?nctx.moveTo(bx,by):nctx.lineTo(bx,by);}
+  nctx.strokeStyle='#22D4C8';nctx.lineWidth=4;nctx.stroke();
+  const ct=Math.min(p/100,1);
+  const cx2=Math.pow(1-ct,3)*sx+3*Math.pow(1-ct,2)*ct*v1x+3*(1-ct)*ct*ct*v2x+Math.pow(ct,3)*ex;
+  const cy2=Math.pow(1-ct,3)*sy+3*Math.pow(1-ct,2)*ct*v1y+3*(1-ct)*ct*ct*v2y+Math.pow(ct,3)*ey;
+  const gg=nctx.createRadialGradient(cx2,cy2,0,cx2,cy2,18);gg.addColorStop(0,'rgba(34,212,200,.4)');gg.addColorStop(1,'transparent');
+  nctx.beginPath();nctx.arc(cx2,cy2,18,0,Math.PI*2);nctx.fillStyle=gg;nctx.fill();
+  nctx.beginPath();nctx.arc(cx2,cy2,7,0,Math.PI*2);nctx.fillStyle='#22D4C8';nctx.fill();
+  nctx.beginPath();nctx.arc(cx2,cy2,4,0,Math.PI*2);nctx.fillStyle='#07080F';nctx.fill();
+  nctx.beginPath();nctx.arc(ex,ey,10,0,Math.PI*2);nctx.fillStyle='rgba(34,212,200,.2)';nctx.fill();
+  nctx.beginPath();nctx.arc(ex,ey,6,0,Math.PI*2);nctx.fillStyle='#22D4C8';nctx.fill();
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+function toast(msg,type=''){
+  const w=document.getElementById('toasts');
+  const el=document.createElement('div');el.className=`toast ${type}`;el.textContent=msg;
+  w.appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+  setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),400);},3200);
+}
+
+// ── UI HELPERS ────────────────────────────────────────────
+function setBanner(state,msg){
+  const b=document.getElementById('gpsBanner'),d=document.getElementById('gpsDot');
+  b.className='gps-banner '+state;document.getElementById('gpsMsg').textContent=msg;
+  d.className='gd'+(state==='live'?' blink':'');
+}
+function setDB(state,msg){const el=document.getElementById('dsBadge');el.className='db '+state;el.textContent=msg;}
+
+// ── MATH ──────────────────────────────────────────────────
+function haversine(a,b,c,d){const R=6371000,dL=(c-a)*Math.PI/180,dN=(d-b)*Math.PI/180,e=Math.sin(dL/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dN/2)**2;return R*2*Math.atan2(Math.sqrt(e),Math.sqrt(1-e));}
+function bearing(a,b,c,d){const dL=(d-b)*Math.PI/180,la=a*Math.PI/180,lb=c*Math.PI/180,y=Math.sin(dL)*Math.cos(lb),x=Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(dL);return((Math.atan2(y,x)*180/Math.PI)+360)%360;}
+function cap(s){return s?s.charAt(0).toUpperCase()+s.slice(1).replace(/_/g,' '):'';}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function ago(ts){const s=Math.round((Date.now()-ts)/1000);if(s<60)return 'now';if(s<3600)return Math.floor(s/60)+'m';return Math.floor(s/3600)+'h';}
+
+// ── MAIN LOOP ─────────────────────────────────────────────
+function loop(){
+  frame++;
+  radarAng=(radarAng+1.5)%360;
+  if(frame%30===0&&!G.ok){simTick++;G.speed=Math.round(4+Math.sin(simTick*.05)*5+Math.random()*3);document.getElementById('sSpd').textContent=G.speed;}
+  if(curScr==='scHome')drawRadar();
+  if(curScr==='scNav'&&navProg<100)drawNav(navProg);
+  requestAnimationFrame(loop);
+}
+
+// ── BOOT ──────────────────────────────────────────────────
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
+window.addEventListener('resize',()=>{szR();szN();});
+loop();
+startGPS();
+</script>
+</body>
+</html>

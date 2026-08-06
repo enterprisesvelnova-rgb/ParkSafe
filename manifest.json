@@ -1,0 +1,14 @@
+{
+  "name": "ParkSafe – Real Parking Data",
+  "short_name": "ParkSafe",
+  "description": "Find real parking near you using OpenStreetMap + live GPS",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#07080F",
+  "theme_color": "#22D4C8",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
